@@ -1,5 +1,4 @@
 #include "common.h"
-#include "syscode.h"
 
 // function names restored from debug prints and sources for old chips
 
