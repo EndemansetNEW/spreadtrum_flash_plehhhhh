@@ -85,19 +85,11 @@ static int set_baudrate(uint8_t *pkt) {
 	return BSL_REP_ACK;
 }
 
-typedef int (*brom_sfc_read_t)(uint32_t cmd_type, uint32_t addr, uint32_t len, void *dst);
-
-static int sfc_setup(void) {
-	((void (*)(void))0xffff53b5)();
-	return ((int (*)(void))0xffff55f7)();
-}
-
 static int read_flash(uint8_t *pkt) {
 	unsigned len = READ16_BE(pkt + 2);
 	uint32_t addr = READ32_BE(pkt + 4);
 	uint32_t size = READ32_BE(pkt + 8);
 	uint32_t offs = -1;
-	brom_sfc_read_t brom_read = (brom_sfc_read_t)0xffff552b;
 
 	if (len == 12) offs = READ32_BE(pkt + 12);
 	if (offs != ~0u) {
@@ -107,31 +99,7 @@ static int read_flash(uint8_t *pkt) {
 	pkt = dl_send_buf();
 	WRITE16_BE(pkt, BSL_REP_READ_FLASH);
 	WRITE16_BE(pkt + 2, size);
-	if (addr >= 0xffff0000) {
-		memcpy(pkt + 4, (void*)addr, size);
-	} else if (addr == 0x7F000000) {
-		uint32_t *out = (uint32_t*)(pkt + 4);
-		uint8_t tmp[32];
-		memset(out, 0, size);
-		*out++ = 0x11111111;
-		*out++ = (uint32_t)sfc_setup();
-		memset(tmp, 0xAA, sizeof(tmp));
-		*out++ = (uint32_t)brom_read(0, 0, 0, tmp);
-		*out++ = *(uint32_t*)tmp;
-		memset(tmp, 0x55, sizeof(tmp));
-		*out++ = (uint32_t)brom_read(1, 0, 32, tmp);
-		memcpy(pkt + 32, tmp, 32);
-		for (uint32_t i = 0; i < 36; i++) {
-			((uint32_t*)(pkt + 68))[i] = MEM4(0x20300000 + i * 4);
-		}
-	} else {
-		static int sfc_done = 0;
-		if (!sfc_done) {
-			sfc_setup();
-			sfc_done = 1;
-		}
-		brom_read(1, addr, size, pkt + 4);
-	}
+	memcpy(pkt + 4, (void*)addr, size);
 	dl_send_packet(pkt);
 	return 0;
 }
