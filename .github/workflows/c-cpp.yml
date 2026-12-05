@@ -25,9 +25,9 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/dist"
 
           make clean
-          make CC=arm-none-eabi-gcc OBJCOPY=arm-none-eabi-objcopy SDRAM_INIT=0
+          make CC=arm-none-eabi-gcc OBJCOPY=arm-none-eabi-objcopy SDRAM_INIT=2
           cp t117_fdl1.bin "$GITHUB_WORKSPACE/dist/t117_fdl1.bin"
-
+          
           make clean
           make CC=arm-none-eabi-gcc OBJCOPY=arm-none-eabi-objcopy FDL2=1
           python3 -c "
