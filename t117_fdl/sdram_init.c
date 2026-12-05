@@ -12,10 +12,7 @@ static inline void insert_bits_mem(uint32_t addr, unsigned sh, unsigned n, unsig
 }
 
 static void dmc_print_str(const char *s) {
-	while (*s) {
-		while (MEM4(0x7010000c) & 0xff00);
-		MEM4(0x70100000) = *s++;
-	}
+	(void)s;
 }
 
 static const unsigned ddr_clk_array[] = { 256, 384, 533 };
@@ -406,313 +403,267 @@ static void dmc_pub_qos_init(void) {
 
 	tmp = MEM4(0x30000000);
 	tmp = insert_bits(tmp, 16, 11, 400);
-	tmp = insert_bits(tmp, 27, 1, 0);
-	tmp = insert_bits(tmp, 9, 2, 3);
-	MEM4(0x30000000) = tmp;
-
-	MEM4(0x30000128) = 0xc0003000;
-	MEM4(0x300e32ec) = 0xccadcc55;
-	MEM4(0x20e000a4) = 0x55005566;
-	MEM4(0x20e000b8) = 0x55550055;
-	MEM4(0x20e000bc) = 0xff550000;
-
-	insert_bits_mem(0x20e03058, 0, 24, 0x555555);
-	insert_bits_mem(0x60830074, 12, 4, 9);
-
-	tmp = MEM4(0x60830078);
-	tmp = insert_bits(tmp, 20, 4, 12);
-	tmp = insert_bits(tmp, 12, 4, 9);
-	tmp = insert_bits(tmp, 0, 4, 9);
-	MEM4(0x60830078) = tmp;
-
-	insert_bits_mem(0x6083007c, 12, 4, 9);
-
-	tmp = MEM4(0x60830080);
-	tmp = insert_bits(tmp, 20, 4, 12);
-	tmp = insert_bits(tmp, 12, 4, 9);
-	tmp = insert_bits(tmp, 0, 4, 9);
-	MEM4(0x60830080) = tmp;
+tmp = insert_bits(tmp, 27, 1, 0);
+tmp = insert_bits(tmp, 9, 2, 3);
+MEM4(0x30000000) = tmp;
+MEM4(0x30000128) = 0xc0003000;
+MEM4(0x300e32ec) = 0xccadcc55;
+MEM4(0x20e000a4) = 0x55005566;
+MEM4(0x20e000b8) = 0x55550055;
+MEM4(0x20e000bc) = 0xff550000;
+insert_bits_mem(0x20e03058, 0, 24, 0x555555);
+insert_bits_mem(0x60830074, 12, 4, 9);
+tmp = MEM4(0x60830078);
+tmp = insert_bits(tmp, 20, 4, 12);
+tmp = insert_bits(tmp, 12, 4, 9);
+tmp = insert_bits(tmp, 0, 4, 9);
+MEM4(0x60830078) = tmp;
+insert_bits_mem(0x6083007c, 12, 4, 9);
+tmp = MEM4(0x60830080);
+tmp = insert_bits(tmp, 20, 4, 12);
+tmp = insert_bits(tmp, 12, 4, 9);
+tmp = insert_bits(tmp, 0, 4, 9);
+MEM4(0x60830080) = tmp;
 }
-
 static uint32_t trans_addr_to_jedec_addr(uint32_t off) {
-	unsigned dw = 16, cols = 1 << 10, banks = 8, rows = 1 << 12;
-	unsigned col, bank, row, cs = 0;
-
-	off /= dw / 8;
-	col = off % cols; off /= cols;
-	bank = off % banks; off /= banks;
-	row = off; (void)rows;
-
-	return row << 16 | cs << 15 | bank << 12 | col;
+unsigned dw = 16, cols = 1 << 10, banks = 8, rows = 1 << 12;
+unsigned col, bank, row, cs = 0;
+off /= dw / 8;
+col = off % cols; off /= cols;
+bank = off % banks; off /= banks;
+row = off; (void)rows;
+return row << 16 | cs << 15 | bank << 12 | col;
 }
-
 static const uint32_t bist_pattern[] = {
-	0xeeef7bde, 0x4210db6e, 0x92488888,
-	0xc7878787, 0x33331c71, 0x55, 0, 0
+0xeeef7bde, 0x4210db6e, 0x92488888,
+0xc7878787, 0x33331c71, 0x55, 0, 0
 };
-
 static void sipi_bist_set_pattern(const uint32_t *src) {
-	int i;
-	for (i = 0; i < 8; i++)
-		MEM4(0x3000019c + i * 4) = src[i];
+int i;
+for (i = 0; i < 8; i++)
+MEM4(0x3000019c + i * 4) = src[i];
 }
-
 static int sipi_bist_types_test(int type) {
-	uint32_t tmp, seed = 0;
-	uint32_t chip_size = 64 << 20;
-	unsigned n, len = 0x40000, opmode = 0, burst;
-
-	if (len > chip_size) len = chip_size;
-
-	tmp = MEM4(0x30000000) >> 4 & 7;
-	if (tmp > 4) return -3;
-	burst = 1 << tmp;
-
-	MEM4(0x30000198) = seed;
-	// sipi_bist_set_pattern(bist_pattern);
-	MEM4(0x30000184) = len >> 2;
-	MEM4(0x30000188) = 0;
-	tmp = trans_addr_to_jedec_addr(chip_size - len);
-	tmp = 0; // jedec_addr doesn't work, always starts from 0 or fails
-	// the original code also fails to put the test range at the end
-	MEM4(0x3000018c) = tmp; // start addr
-
-	tmp = MEM4(0x30000180);
-	tmp |= 1 << 13;
-	tmp |= 1; // on
-	tmp = insert_bits(tmp, 16, 10, burst);
-	MEM4(0x30000180) = tmp;
-	tmp &= ~(1 << 13);
-	tmp = insert_bits(tmp, 8, 2, type);
-	MEM4(0x30000180) = tmp;
-
-	tmp = MEM4(0x30000180);
-	tmp = insert_bits(tmp, 12, 2, 0);
-	tmp = insert_bits(tmp, 4, 2, opmode);
-	tmp = insert_bits(tmp, 0, 2, 3);
-	MEM4(0x30000180) = tmp;
-
-	n = (MEM4(0x30000184) - 1) * 2;
-	while (n > 0 && !(MEM4(0x30000180) & 4)) n--;
-
-	MEM4(0x30000180) &= ~1; // off
-	if (n < 1) return -2;
-	return MEM4(0x30000180) & 8 ? 0 : -1;
+uint32_t tmp, seed = 0;
+uint32_t chip_size = 64 << 20;
+unsigned n, len = 0x40000, opmode = 0, burst;
+if (len > chip_size) len = chip_size;
+tmp = MEM4(0x30000000) >> 4 & 7;
+if (tmp > 4) return -3;
+burst = 1 << tmp;
+MEM4(0x30000198) = seed;
+// sipi_bist_set_pattern(bist_pattern);
+MEM4(0x30000184) = len >> 2;
+MEM4(0x30000188) = 0;
+tmp = trans_addr_to_jedec_addr(chip_size - len);
+tmp = 0; // jedec_addr doesn't work, always starts from 0 or fails
+// the original code also fails to put the test range at the end
+MEM4(0x3000018c) = tmp; // start addr
+tmp = MEM4(0x30000180);
+tmp |= 1 << 13;
+tmp |= 1; // on
+tmp = insert_bits(tmp, 16, 10, burst);
+MEM4(0x30000180) = tmp;
+tmp &= ~(1 << 13);
+tmp = insert_bits(tmp, 8, 2, type);
+MEM4(0x30000180) = tmp;
+tmp = MEM4(0x30000180);
+tmp = insert_bits(tmp, 12, 2, 0);
+tmp = insert_bits(tmp, 4, 2, opmode);
+tmp = insert_bits(tmp, 0, 2, 3);
+MEM4(0x30000180) = tmp;
+n = (MEM4(0x30000184) - 1) * 2;
+while (n > 0 && !(MEM4(0x30000180) & 4)) n--;
+MEM4(0x30000180) &= ~1; // off
+if (n < 1) return -2;
+return MEM4(0x30000180) & 8 ? 0 : -1;
 }
-
 static int sipi_bist_simple_test(void) {
-	return sipi_bist_types_test(1);
+return sipi_bist_types_test(1);
 }
-
 static void reset_dmc_fifo(void) {
-	MEM4(0x30000100) |= 0x10000;
-	MEM4(0x30000100) &= ~0x10000;
+MEM4(0x30000100) |= 0x10000;
+MEM4(0x30000100) &= ~0x10000;
 }
-
 static void dqin_bit_offset_adjust(uint32_t x) {
-	x &= 0x1f; x |= x << 8; x |= x << 16;
-	MEM4(0x30000420) = x;
-	MEM4(0x30000520) = x;
-	MEM4(0x30000620) = x;
-	MEM4(0x30000720) = x;
-	MEM4(0x30000424) = x;
-	MEM4(0x30000524) = x;
-	MEM4(0x30000624) = x;
-	MEM4(0x30000724) = x;
+x &= 0x1f; x |= x << 8; x |= x << 16;
+MEM4(0x30000420) = x;
+MEM4(0x30000520) = x;
+MEM4(0x30000620) = x;
+MEM4(0x30000720) = x;
+MEM4(0x30000424) = x;
+MEM4(0x30000524) = x;
+MEM4(0x30000624) = x;
+MEM4(0x30000724) = x;
 }
-
 static void dqs_right_shift(unsigned x) {
-	if (x > 31) x = 31;
-	insert_bits_mem(0x30000428, 0, 5, x);
-	insert_bits_mem(0x30000528, 0, 5, x);
-	insert_bits_mem(0x30000628, 0, 5, x);
-	insert_bits_mem(0x30000728, 0, 5, x);
+if (x > 31) x = 31;
+insert_bits_mem(0x30000428, 0, 5, x);
+insert_bits_mem(0x30000528, 0, 5, x);
+insert_bits_mem(0x30000628, 0, 5, x);
+insert_bits_mem(0x30000728, 0, 5, x);
 }
-
 static void set_dqs_dll_with_offset(uint32_t *dst, uint32_t *def, int *mid, int init) {
-	uint32_t tmp, b;
-	int i, half_mode = get_half_mode();
-
-	for (i = 0; i < 2; i++) {
-		int off, sign, cnt, delay = mid[i] - init;
-
-		tmp = def[i];
-		cnt = 4 * ((tmp >> 8) & 0x7f);
-		if (!half_mode) cnt >>= 1;
-
-		if (cnt > delay)
-			off = cnt - delay, sign = 3;
-		else
-			off = delay - cnt, sign = 2;
-
-		tmp = insert_bits(tmp, 30, 2, sign);
-		tmp = insert_bits(tmp, 16, 7, off >> 2);
-		tmp = insert_bits(tmp, 28, 2, off);
-		MEM4(dst[i]) = tmp;
-
-		b = 0x30000400 + i * 0x100;
-		MEM4(b) |= 0x800;
-		dmc_sprd_delay(10);
-		MEM4(b) &= ~0x800;
-		reset_dmc_fifo();
-		MEM4(dst[i]); // dummy read
-	}
+uint32_t tmp, b;
+int i, half_mode = get_half_mode();
+for (i = 0; i < 2; i++) {
+int off, sign, cnt, delay = mid[i] - init;
+tmp = def[i];
+cnt = 4 * ((tmp >> 8) & 0x7f);
+if (!half_mode) cnt >>= 1;
+if (cnt > delay)
+off = cnt - delay, sign = 3;
+else
+off = delay - cnt, sign = 2;
+tmp = insert_bits(tmp, 30, 2, sign);
+tmp = insert_bits(tmp, 16, 7, off >> 2);
+tmp = insert_bits(tmp, 28, 2, off);
+MEM4(dst[i]) = tmp;
+b = 0x30000400 + i * 0x100;
+MEM4(b) |= 0x800;
+dmc_sprd_delay(10);
+MEM4(b) &= ~0x800;
+reset_dmc_fifo();
+MEM4(dst[i]); // dummy read
 }
-
+}
 static const uint32_t bist_mask[3][2] = {
-	{ 0xff00ff00, 0x00ff00ff }, // wde
-	{ 0xffffff00, 0xffff00ff }, // rde pos
-	{ 0xff00ffff, 0x00ffffff }  // rde neg
+{ 0xff00ff00, 0x00ff00ff }, // wde
+{ 0xffffff00, 0xffff00ff }, // rde pos
+{ 0xff00ffff, 0x00ffffff }  // rde neg
 };
-
 static int dmc_lpddr3_wde_training(void) {
-	int i, j, n, err = 0;
-	uint32_t regs[] = { 0x30000408, 0x30000508 };
-	uint32_t old_bist5 = MEM4(0x30000194);
-	uint32_t vals[2];
-	int mid[2];
-
-	vals[0] = MEM4(0x30000408);
-	vals[1] = MEM4(0x30000508);
-
-	for (i = 0; i < 2; i++) {
-		int first = -1, last = -1;
-
-		MEM4(0x30000194) = bist_mask[0][i];
-		dqs_right_shift(31);
-		n = (ui_qrt_dly_data[1 + i] >> 2) + 8;
-
-		for (j = 0; j < n; j++) {
-			int k = j;
-			if (k >= n - 8) {
-				dqs_right_shift(0);
-				k -= 8;
-			}
-			MEM4(regs[i]) = k;
-			reset_dmc_fifo();
-			if (sipi_bist_types_test(2)) {
-				if (first >= 0) {
-					if ((j - 1) - first > 16) break;
-					first = -1;
-				}
-			} else if (first < 0) first = j;
-		}
-		last = j - 1;
-		MEM4(regs[i]) = vals[i];
-		if (first < 0) { err = -1; break; }
-		reset_dmc_fifo();
-		mid[i] = (first + last) * 4 / 2 - 32;
-		// dmc_wde_mid[i] = mid[i] / 4;
-	}
-	MEM4(0x30000194) = old_bist5;
-	if (!err) set_dqs_dll_with_offset(regs, vals, mid, 0);
-	dqs_right_shift(0);
-	reset_dmc_fifo();
-	return 0; // return err?
+int i, j, n, err = 0;
+uint32_t regs[] = { 0x30000408, 0x30000508 };
+uint32_t old_bist5 = MEM4(0x30000194);
+uint32_t vals[2];
+int mid[2];
+vals[0] = MEM4(0x30000408);
+vals[1] = MEM4(0x30000508);
+for (i = 0; i < 2; i++) {
+int first = -1, last = -1;
+MEM4(0x30000194) = bist_mask[0][i];
+dqs_right_shift(31);
+n = (ui_qrt_dly_data[1 + i] >> 2) + 8;
+for (j = 0; j < n; j++) {
+int k = j;
+if (k >= n - 8) {
+dqs_right_shift(0);
+k -= 8;
 }
-
+MEM4(regs[i]) = k;
+reset_dmc_fifo();
+if (sipi_bist_types_test(2)) {
+if (first >= 0) {
+if ((j - 1) - first > 16) break;
+first = -1;
+}
+} else if (first < 0) first = j;
+}
+last = j - 1;
+MEM4(regs[i]) = vals[i];
+if (first < 0) { err = -1; break; }
+reset_dmc_fifo();
+mid[i] = (first + last) * 4 / 2 - 32;
+// dmc_wde_mid[i] = mid[i] / 4;
+}
+MEM4(0x30000194) = old_bist5;
+if (!err) set_dqs_dll_with_offset(regs, vals, mid, 0);
+dqs_right_shift(0);
+reset_dmc_fifo();
+return 0; // return err?
+}
 static int dmc_lpddr3_rde_training(int neg) {
-	int i, j, n, err = 0;
-	uint32_t regs[] = { 0x3000040c + neg * 4, 0x3000050c + neg * 4 };
-	uint32_t old_bist5 = MEM4(0x30000194);
-	uint32_t vals[2];
-	int mid[2];
-
-	vals[0] = MEM4(regs[0]);
-	vals[1] = MEM4(regs[1]);
-	dqin_bit_offset_adjust(28);
-
-	for (i = 0; i < 2; i++) {
-		int first = -1, last = -1;
-
-		MEM4(0x30000194) = bist_mask[1 + neg][i];
-		n = 128;
-
-		for (j = 0; j < n; j++) {
-			MEM4(regs[i]) = j;
-			reset_dmc_fifo();
-			if (sipi_bist_types_test(2)) {
-				if (first >= 0) {
-					if ((j - 1) - first > 16) break;
-					first = -1;
-				}
-			} else if (first == -1) first = j;
-		}
-		last = j - 1;
-		MEM4(regs[i]) = vals[i];
-		if (first < 0 || last - first < 16) { err = -1; break; }
-		reset_dmc_fifo();
-		mid[i] = (first + last) * 4 / 2;
-		// dmc_rde_mid[neg][i] = mid[i] / 4;
-	}
-	MEM4(0x30000194) = old_bist5;
-	dqin_bit_offset_adjust(0);
-	if (!err) set_dqs_dll_with_offset(regs, vals, mid, 28);
-	reset_dmc_fifo();
-	return 0; // return err?
+int i, j, n, err = 0;
+uint32_t regs[] = { 0x3000040c + neg * 4, 0x3000050c + neg * 4 };
+uint32_t old_bist5 = MEM4(0x30000194);
+uint32_t vals[2];
+int mid[2];
+vals[0] = MEM4(regs[0]);
+vals[1] = MEM4(regs[1]);
+dqin_bit_offset_adjust(28);
+for (i = 0; i < 2; i++) {
+int first = -1, last = -1;
+MEM4(0x30000194) = bist_mask[1 + neg][i];
+n = 128;
+for (j = 0; j < n; j++) {
+MEM4(regs[i]) = j;
+reset_dmc_fifo();
+if (sipi_bist_types_test(2)) {
+if (first >= 0) {
+if ((j - 1) - first > 16) break;
+first = -1;
 }
-
+} else if (first == -1) first = j;
+}
+last = j - 1;
+MEM4(regs[i]) = vals[i];
+if (first < 0 || last - first < 16) { err = -1; break; }
+reset_dmc_fifo();
+mid[i] = (first + last) * 4 / 2;
+// dmc_rde_mid[neg][i] = mid[i] / 4;
+}
+MEM4(0x30000194) = old_bist5;
+dqin_bit_offset_adjust(0);
+if (!err) set_dqs_dll_with_offset(regs, vals, mid, 28);
+reset_dmc_fifo();
+return 0; // return err?
+}
 static int ddr_scan_online(unsigned freq) {
-	if (sipi_bist_simple_test())
-		dmc_print_str("sipi_bist_simple_test first failed\n");
-	if (freq == ddr_clk_array[2]) {
-		int i;
-		for (i = 7; i < 14; i++)
-			MEM4(0x30000180 + i * 4) = 0xffff;
-		if (dmc_lpddr3_wde_training()) {
-			dmc_print_str("dmc_lpddr3_wde_training failed\n");
-			return -1;
-		}
-		if (dmc_lpddr3_rde_training(0)) {
-			dmc_print_str("dmc_lpddr3_rde_training_pos failed\n");
-			return -1;
-		}
-		if (dmc_lpddr3_rde_training(1)) {
-			dmc_print_str("dmc_lpddr3_rde_training_neg failed\n");
-			return -1;
-		}
-		sipi_bist_set_pattern(bist_pattern);
-		if (sipi_bist_simple_test()) {
-			dmc_print_str("sipi_bist_simple_test last failed\n");
-			return -1;
-		}
-	}
-	return 0;
+if (sipi_bist_simple_test())
+dmc_print_str("sipi_bist_simple_test first failed\n");
+if (freq == ddr_clk_array[2]) {
+int i;
+for (i = 7; i < 14; i++)
+MEM4(0x30000180 + i * 4) = 0xffff;
+if (dmc_lpddr3_wde_training()) {
+dmc_print_str("dmc_lpddr3_wde_training failed\n");
+return -1;
 }
-
+if (dmc_lpddr3_rde_training(0)) {
+dmc_print_str("dmc_lpddr3_rde_training_pos failed\n");
+return -1;
+}
+if (dmc_lpddr3_rde_training(1)) {
+dmc_print_str("dmc_lpddr3_rde_training_neg failed\n");
+return -1;
+}
+sipi_bist_set_pattern(bist_pattern);
+if (sipi_bist_simple_test()) {
+dmc_print_str("sipi_bist_simple_test last failed\n");
+return -1;
+}
+}
+return 0;
+}
 // hangs when inlined with GCC + LTO
-__attribute__((noinline))
+attribute((noinline))
 int sdram_init(void) {
-	unsigned ddr_clk = ddr_clk_array[2];
-	uint32_t tmp;
-
-	MEM4(0x402b0130) = 0;
-
-	dmc_print_str("DDR init start\n");
-	dmc_print_str("sdram_clk_init begin\n");
-	sdram_clk_init(ddr_clk);
-	dmc_zq_cal(DDR_DRV_CFG);
-	if (dram_ddr_init_pre_setting(ddr_clk)) return -3;
-	if (ddr_clk == ddr_clk_array[2]) ui_qtr_dly_cnt_init();
-	if (dmc_dll_init(DDR_DLL_CFG)) return -4;
-	dmc_print_str("dmc_dll_init end\n");
-	if (lpddr_powerup_init(ddr_clk)) return -5;
-	dmc_print_str("lpddr_powerup_init end\n");
-	dmc_init_post_setting(ddr_clk);
-	dmc_print_str("dmc_init_post_setting end\n");
-	dmc_pub_qos_init();
-	dmc_print_str("qos init end\n");
-
-	tmp = adi_read(0x40608e30);
-	if (!(tmp & 0x1000) || (tmp & 0x80))
-		if (!(adi_read(0x40608050) & 8))
-			if (ddr_scan_online(ddr_clk)) return -6;
-
-	MEM4(0x30000100) |= 0x1000;
-	MEM4(0x402b2230) = 0x400;
-	MEM4(0x402b0130) = 1;
-	MEM4(0x402b0250) |= 1;
-	dmc_print_str("DDR init OK\n");
-	return 0;
+unsigned ddr_clk = ddr_clk_array[2];
+uint32_t tmp;
+MEM4(0x402b0130) = 0;
+dmc_print_str("DDR init start\n");
+dmc_print_str("sdram_clk_init begin\n");
+sdram_clk_init(ddr_clk);
+dmc_zq_cal(DDR_DRV_CFG);
+if (dram_ddr_init_pre_setting(ddr_clk)) return -3;
+if (ddr_clk == ddr_clk_array[2]) ui_qtr_dly_cnt_init();
+if (dmc_dll_init(DDR_DLL_CFG)) return -4;
+dmc_print_str("dmc_dll_init end\n");
+if (lpddr_powerup_init(ddr_clk)) return -5;
+dmc_print_str("lpddr_powerup_init end\n");
+dmc_init_post_setting(ddr_clk);
+dmc_print_str("dmc_init_post_setting end\n");
+dmc_pub_qos_init();
+dmc_print_str("qos init end\n");
+tmp = adi_read(0x40608e30);
+if (!(tmp & 0x1000) || (tmp & 0x80))
+if (!(adi_read(0x40608050) & 8))
+if (ddr_scan_online(ddr_clk)) return -6;
+MEM4(0x30000100) |= 0x1000;
+MEM4(0x402b2230) = 0x400;
+MEM4(0x402b0130) = 1;
+MEM4(0x402b0250) |= 1;
+dmc_print_str("DDR init OK\n");
+return 0;
 }
-
